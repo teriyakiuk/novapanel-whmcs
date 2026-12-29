@@ -19,7 +19,7 @@ page in the admin area.
 
 ## You need
 
-- NovaPanel 2.4.6 or newer with a Pro or Developer licence (API access is not part of Community)
+- NovaPanel 2.4.7 or newer with a Pro or Developer licence (API access is not part of Community)
 - A panel hostname that opens over https without a browser warning
 - Port 2087 of the panel reachable from the WHMCS server
 - WHMCS 8 or newer
@@ -41,10 +41,14 @@ page in the admin area.
 
 ## Accounts that already exist on the server
 
-**System Settings > Servers > Sync Accounts** compares the server with WHMCS (needs NovaPanel 2.4.7 or newer). Tick the
+**System Settings > Servers > Sync Accounts** compares the server with WHMCS. Tick the
 accounts to import. WHMCS puts each one under the client with the same email address, or makes a new client.
-First create a product for each package, or WHMCS makes one itself. An account's password is not
-imported; the login button works without it.
+First create a product for each package, or WHMCS makes one itself.
+
+- A new client is called "Name Placeholder": NovaPanel does not know the customer's name.
+- The service starts as Free with a price of 0.00. Set the billing cycle, price and next due date, or it is never invoiced.
+- The password WHMCS shows is one it made up. The customer's real password has not changed and the login button works;
+  Change Password sets a new one in both places.
 
 Read the list before you continue: a service that is in WHMCS but not on the server is marked as terminated when it is ticked.
 
@@ -56,8 +60,8 @@ Read the list before you continue: a service that is in WHMCS but not on the ser
 - In NovaPanel an email address belongs to one account. A client's second hosting service gets `admin@<its domain>`
   as its email; the username and the login button work the same.
 - If the username WHMCS picked is taken on the server, the panel picks another and WHMCS stores it.
-- Traffic needs NovaPanel 2.4.7 or newer: older panels show no graph, report no traffic, and the shortcuts open the
-  home page. On the day a server is updated, traffic is filled in from the logs it still has (14 days by default).
+- On NovaPanel 2.4.6 the basic functions work too, but there is no traffic, the shortcuts open the home page, and Sync
+  Accounts has no domain names. On the day a server is updated, traffic is filled in from the logs it still has (14 days by default).
 - Changing a service's domain or username in WHMCS does not change it on the server.
 - Something wrong? Turn on **System Logs > Module Log**, repeat the action and read the entry. Keys, passwords and login
   links are removed from it.
@@ -65,5 +69,7 @@ Read the list before you continue: a service that is in WHMCS but not on the ser
 ## Tests
 
 `tests/live.php` runs every action against a real test server. See the top of the file.
+
+Full guide: https://novapanel.dev/docs/howto/whmcs
 
 Licence: Apache-2.0

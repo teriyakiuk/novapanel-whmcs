@@ -11,7 +11,7 @@
   "logo": { "filename": "logo.png" },
   "support": {
     "homepage": "https://novapanel.dev",
-    "docs_url": "https://novapanel.dev/docs"
+    "docs_url": "https://novapanel.dev/docs/howto/whmcs"
   },
   "authors": [ { "name": "NovaPanel", "homepage": "https://novapanel.dev" } ]
 }
