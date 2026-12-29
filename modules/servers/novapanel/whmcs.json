@@ -1,0 +1,17 @@
+{
+  "schema": "1.0",
+  "type": "whmcs-servers",
+  "name": "novapanel",
+  "license": "Apache-2.0",
+  "category": "provisioning",
+  "description": {
+    "name": "NovaPanel",
+    "tagline": "Sell hosting accounts on your NovaPanel servers."
+  },
+  "logo": { "filename": "logo.png" },
+  "support": {
+    "homepage": "https://novapanel.dev",
+    "docs_url": "https://novapanel.dev/docs"
+  },
+  "authors": [ { "name": "NovaPanel", "homepage": "https://novapanel.dev" } ]
+}
