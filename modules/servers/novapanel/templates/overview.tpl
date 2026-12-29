@@ -39,19 +39,19 @@
 #npw .np-axis { display:flex; justify-content:space-between; margin-top:4px; }
 </style>
 {/literal}
-<div id="npw">
+<div id="npw" data-copied="{$np_lang.copied|escape}">
   <div class="np-card">
     <div class="np-top">
-      <span class="np-title">Your hosting account</span>
-      {if $np_suspended}<span class="np-state np-off">Suspended</span>{elseif $np_rows}<span class="np-state">Active</span>{/if}
-      {if !$np_suspended}<a class="btn btn-primary" href="clientarea.php?action=productdetails&amp;id={$np_id}&amp;dosinglesignon=1" target="_blank" rel="noopener">Log in to NovaPanel</a>{/if}
+      <span class="np-title">{$np_lang.title|escape}</span>
+      {if $np_suspended}<span class="np-state np-off">{$np_lang.suspended|escape}</span>{elseif $np_rows}<span class="np-state">{$np_lang.active|escape}</span>{/if}
+      {if !$np_suspended}<a class="btn btn-primary" href="clientarea.php?action=productdetails&amp;id={$np_id}&amp;dosinglesignon=1" target="_blank" rel="noopener">{$np_lang.login|escape}</a>{/if}
     </div>
     <div class="np-facts">
-      {foreach ['Username' => $np_username, 'Email' => $np_email, 'Server' => $np_server] as $label => $value}
+      {foreach ['username' => $np_username, 'email' => $np_email, 'server' => $np_server] as $label => $value}
         {if $value}
           <div>
-            <small>{$label}</small>
-            <div class="np-value"><span>{$value|escape}</span><button type="button" class="np-copy" hidden data-copy="{$value|escape}" title="Copy" aria-label="Copy {$label|lower}"><svg viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"/></svg></button></div>
+            <small>{$np_lang.$label|escape}</small>
+            <div class="np-value"><span>{$value|escape}</span><button type="button" class="np-copy" hidden data-copy="{$value|escape}" title="{$np_lang.copy|escape}" aria-label="{$np_lang.copy|escape}: {$np_lang.$label|escape}"><svg viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"/></svg></button></div>
           </div>
         {/if}
       {/foreach}
@@ -60,7 +60,7 @@
 
   {if $np_shortcuts && !$np_suspended}
     <div class="np-card">
-      <div class="np-top"><span class="np-title">Open in NovaPanel</span></div>
+      <div class="np-top"><span class="np-title">{$np_lang.open|escape}</span></div>
       <div class="np-links">
         {foreach $np_shortcuts as $s}
           <a href="clientarea.php?action=productdetails&amp;id={$np_id}&amp;dosinglesignon=1&amp;np_page={$s.page}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true">{$s.icon nofilter}</svg>{$s.label|escape}</a>
@@ -84,15 +84,15 @@
   {if $np_traffic}
     <div class="np-card">
       <div class="np-top" style="margin-bottom:0">
-        <span class="np-title">Website traffic, last 31 days</span>
-        <span class="np-muted" style="margin-left:auto">This month: {$np_traffic.month}{if $np_traffic.limit} / {$np_traffic.limit}{/if}</span>
+        <span class="np-title">{$np_lang.traffic|escape}</span>
+        <span class="np-muted" style="margin-left:auto">{$np_lang.month|escape}: {$np_traffic.month}{if $np_traffic.limit} / {$np_traffic.limit}{/if}</span>
       </div>
       {if $np_traffic.percent !== null}<div class="np-bar"><i class="{if $np_traffic.percent >= 90}np-full{elseif $np_traffic.percent >= 75}np-warn{/if}" style="width:{$np_traffic.percent}%"></i></div>{/if}
       {if $np_traffic.empty}
-        <p class="np-muted" style="margin:14px 0 0">No visitors yet. The graph fills in as your website gets traffic.</p>
+        <p class="np-muted" style="margin:14px 0 0">{$np_lang.empty|escape}</p>
       {else}
-        <div class="np-graph" role="img" aria-label="Website traffic per day from {$np_traffic.first} to {$np_traffic.last}, at most {$np_traffic.max} a day">
-          {foreach $np_traffic.bars as $bar}<div class="np-day"><i style="height:{$bar.height}%"></i><span>{$bar.date}: {$bar.size}, {$bar.requests} requests</span></div>{/foreach}
+        <div class="np-graph" role="img" aria-label="{$np_lang.traffic|escape}">
+          {foreach $np_traffic.bars as $bar}<div class="np-day"><i style="height:{$bar.height}%"></i><span>{$bar.date}: {$bar.size}, {$np_lang.requests|escape}: {$bar.requests}</span></div>{/foreach}
           <b class="np-muted">{$np_traffic.max}</b>
         </div>
         <div class="np-axis np-muted"><span>{$np_traffic.first}</span><span>{$np_traffic.last}</span></div>
@@ -108,8 +108,8 @@
     b.hidden = false;
     b.addEventListener('click', function () {
       navigator.clipboard.writeText(b.dataset.copy).then(function () {
-        b.style.color = '#28a745'; b.title = 'Copied';
-        setTimeout(function () { b.style.color = ''; b.title = 'Copy'; }, 1500);
+        b.style.color = '#28a745'; var t = b.title; b.title = document.getElementById('npw').dataset.copied;
+        setTimeout(function () { b.style.color = ''; b.title = t; }, 1500);
       });
     });
   });

@@ -39,7 +39,19 @@ page in the admin area.
    **Require Domain**, and on the **Module Settings** tab choose *NovaPanel*, the server group and the package. Make one
    product per package.
 
+## Accounts that already exist on the server
+
+**System Settings > Servers > Sync Accounts** compares the server with WHMCS (needs NovaPanel 2.4.7 or newer). Tick the
+accounts to import. WHMCS puts each one under the client with the same email address, or makes a new client.
+First create a product for each package, or WHMCS makes one itself. An account's password is not
+imported; the login button works without it.
+
+Read the list before you continue: a service that is in WHMCS but not on the server is marked as terminated when it is ticked.
+
 ## Good to know
+
+- The customer's page follows the language they use in WHMCS: Dutch, English, French, German, Italian, Polish,
+  Portuguese, Romanian, Russian, Spanish or Turkish, and English for any other.
 
 - In NovaPanel an email address belongs to one account. A client's second hosting service gets `admin@<its domain>`
   as its email; the username and the login button work the same.

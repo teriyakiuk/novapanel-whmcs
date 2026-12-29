@@ -66,6 +66,18 @@ namespace {
 
     $area = novapanel_ClientArea($service(1))['templateVariables'];
     check('client area', count($area['np_rows']) === 4 && $area['np_email'] === $email && count($area['np_shortcuts']) === 12, $area['np_rows']);
+    $words = [];
+    foreach (glob(dirname(__DIR__) . '/modules/servers/novapanel/lib/lang/*.php') as $f) { $words[basename($f, '.php')] = array_keys(require $f); }
+    check('every language has every text', count($words) === 11 && count(array_unique(array_map('serialize', $words))) === 1, implode(' ', array_keys($words)));
+    $_SESSION['Language'] = 'romanian';
+    check('client area in Romanian', novapanel_ClientArea($service(1))['templateVariables']['np_rows'][0]['label'] === 'Spațiu pe disc');
+    $_SESSION['Language'] = '../english';
+    check('client area in an unknown language', novapanel_ClientArea($service(1))['templateVariables']['np_rows'][0]['label'] === 'Disk space');
+    $_SESSION['Language'] = '';
+    $sync = novapanel_ListAccounts(['serverip' => '192.0.2.1'] + $base);
+    $mine = array_values(array_filter($sync['accounts'] ?? [], function ($a) use ($id) { return $a['username'] === "whm$id"; }));
+    check('sync accounts', count($mine) === 1 && $mine[0]['email'] === $email && $mine[0]['domain'] === "whmcs1-$id.example.test" && $mine[0]['product'] === getenv('NP_PACKAGE') && $mine[0]['status'] === 'Active', $mine ?: $sync);
+    check('sync with a wrong key is an error, not an empty list', novapanel_ListAccounts(['serverpassword' => 'np_live_wrong'] + $base)['success'] === false);
     check('traffic graph', count($area['np_traffic']['bars'] ?? []) === 31, ['bars' => count($area['np_traffic']['bars'] ?? [])] + ($area['np_traffic'] ?? []) ? 'month ' . ($area['np_traffic']['month'] ?? 'none') . ' / ' . ($area['np_traffic']['limit'] ?? '') : '');
     check('second service email', ($a = novapanel_ClientArea($service(2))['templateVariables']['np_email']) === "admin@whmcs2-$id.example.test", $a);
     check('admin fields', count($r = novapanel_AdminServicesTabFields($service(1))) === 1, $r);

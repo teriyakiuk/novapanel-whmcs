@@ -27,6 +27,10 @@ function novapanel_MetaData()
         'DefaultNonSSLPort' => '2087',
         'DefaultSSLPort' => '2087',
         'ServiceSingleSignOnLabel' => 'Log in to NovaPanel',
+        // Sync Accounts. Every command here finds the account by username.
+        'ListAccountsUniqueIdentifierDisplayName' => 'Username',
+        'ListAccountsUniqueIdentifierField' => 'username',
+        'ListAccountsProductField' => 'configoption1',
     ];
 }
 
@@ -278,14 +282,7 @@ function novapanel_AdminLink(array $params)
 function novapanel_UsageUpdate(array $params)
 {
     $api = new Client($params);
-    $ids = [];
-    $page = 1;
-    do {
-        $users = $api->call('GET', '/users', ['page' => $page++, 'per_page' => 200], 'UsageUpdate');
-        foreach ($users as $user) {
-            $ids[$user['username']] = $user['id'];
-        }
-    } while (count($users) === 200);
+    $ids = array_column($api->accounts('UsageUpdate'), 'id', 'username');
 
     $services = Capsule::table('tblhosting')->where('server', (int) $params['serverid'])
         ->whereIn('domainstatus', ['Active', 'Suspended'])->get(['id', 'username']);
@@ -316,6 +313,40 @@ function novapanel_UsageUpdate(array $params)
     }
 }
 
+/**
+ * System Settings > Servers > Sync Accounts: every account on the server.
+ *
+ * WHMCS offers to terminate a service whose account is not in the list, so
+ * this returns the whole list or an error, never a part of it.
+ */
+function novapanel_ListAccounts(array $params)
+{
+    try {
+        $api = new Client($params);
+        $packages = array_column($api->call('GET', '/packages', [], 'ListAccounts'), 'name', 'id');
+        $list = [];
+        foreach ($api->accounts('ListAccounts') as $account) {
+            if (!array_key_exists('domain', $account)) {
+                throw new ApiException('Sync Accounts needs NovaPanel 2.4.7 or newer. Update the panel first.');
+            }
+            $list[] = [
+                'email' => $account['email'],
+                'username' => $account['username'],
+                'domain' => $account['domain'],
+                'uniqueIdentifier' => $account['username'],
+                'product' => $packages[$account['package_id'] ?? ''] ?? '',
+                'primaryip' => (string) ($params['serverip'] ?? ''),
+                'created' => date('Y-m-d H:i:s', strtotime($account['created_at'])),
+                'status' => $account['is_active'] ? 'Active' : 'Suspended', // WHMCS\Service\Status
+            ];
+        }
+
+        return ['success' => true, 'accounts' => $list];
+    } catch (\Throwable $e) {
+        return ['success' => false, 'error' => $e->getMessage()];
+    }
+}
+
 /** The account's live state, on the service page of the admin area. */
 function novapanel_AdminServicesTabFields(array $params)
 {
@@ -327,7 +358,7 @@ function novapanel_AdminServicesTabFields(array $params)
         $account = $api->account($params['username'], 'AdminServicesTabFields');
         $usage = $api->call('GET', '/users/' . rawurlencode($account['id']) . '/usage', [], 'AdminServicesTabFields');
         $parts = [];
-        foreach (novapanel_usageRows($usage) as $row) {
+        foreach (novapanel_usageRows($usage, novapanel_lang('english')) as $row) {
             $parts[] = $row['label'] . ': ' . $row['used'] . ' / ' . $row['limit'];
         }
         $text = ($account['suspended'] ? 'Suspended' : 'Active') . ' - ' . $account['email'] . "\n" . implode(', ', $parts);
@@ -338,10 +369,26 @@ function novapanel_AdminServicesTabFields(array $params)
     return ['On the NovaPanel server' => nl2br(htmlspecialchars($text, ENT_QUOTES))];
 }
 
-/** What the customer sees on the service page. */
+/** The texts of the customer's page, in English where a language has none. */
+function novapanel_lang($language)
+{
+    $language = strtolower((string) $language);
+    if (strpos($language, 'portuguese') === 0) { // portuguese-br, portuguese-pt
+        $language = 'portuguese';
+    }
+    $texts = require __DIR__ . '/lib/lang/english.php';
+    $file = __DIR__ . '/lib/lang/' . $language . '.php';
+
+    return preg_match('/^[a-z]+$/', $language) && is_file($file) ? (require $file) + $texts : $texts;
+}
+
+/** What the customer sees on the service page, in the language they use. */
 function novapanel_ClientArea(array $params)
 {
+    // The language picked in the page's menu, then the client's own, then the site's.
+    $lang = novapanel_lang(($_SESSION['Language'] ?? '') ?: ($params['clientsdetails']['language'] ?? '') ?: ($GLOBALS['CONFIG']['Language'] ?? ''));
     $vars = [
+        'np_lang' => $lang,
         'np_id' => (int) $params['serviceid'], 'np_username' => $params['username'], 'np_email' => '',
         'np_server' => (string) ($params['serverhostname'] ?? ''), 'np_suspended' => false,
         'np_shortcuts' => [], 'np_rows' => [], 'np_traffic' => null,
@@ -352,13 +399,13 @@ function novapanel_ClientArea(array $params)
         $usage = $api->call('GET', '/users/' . rawurlencode($account['id']) . '/usage', [], 'ClientArea');
         $vars['np_email'] = $account['email'];
         $vars['np_suspended'] = (bool) $account['suspended'];
-        $vars['np_rows'] = novapanel_usageRows($usage);
-        $vars['np_traffic'] = novapanel_traffic($usage);
+        $vars['np_rows'] = novapanel_usageRows($usage, $lang);
+        $vars['np_traffic'] = novapanel_traffic($usage, $lang);
         foreach (require __DIR__ . '/lib/shortcuts.php' as $page => $shortcut) {
             // Not a page the package gives nothing on.
             $limit = $usage['limits'][['email' => 'email_accounts', 'databases' => 'databases'][$page] ?? ''] ?? null;
             if ($limit !== 0) {
-                $vars['np_shortcuts'][] = ['page' => $page, 'label' => $shortcut[0], 'icon' => $shortcut[1]];
+                $vars['np_shortcuts'][] = ['page' => $page, 'label' => $lang['page_' . $page] ?? $shortcut[0], 'icon' => $shortcut[1]];
             }
         }
     } catch (\Throwable $e) {
@@ -380,7 +427,7 @@ function novapanel_size($bytes)
 }
 
 /** The traffic graph: a bar per day, or null on a panel before 2.4.7. */
-function novapanel_traffic(array $usage)
+function novapanel_traffic(array $usage, array $lang)
 {
     $days = $usage['traffic_days'] ?? [];
     if (!$days) {
@@ -390,7 +437,7 @@ function novapanel_traffic(array $usage)
     $bars = [];
     foreach ($days as $day) {
         $bars[] = [
-            'date' => date('j M', strtotime($day['date'])), 'size' => novapanel_size($day['bytes']), 'requests' => number_format($day['requests']),
+            'date' => date($lang['date'], strtotime($day['date'])), 'size' => novapanel_size($day['bytes']), 'requests' => number_format($day['requests']),
             // Always visible when there was any traffic at all.
             'height' => $day['bytes'] > 0 ? max(2, round($day['bytes'] / $max * 100, 1)) : 0,
         ];
@@ -405,19 +452,19 @@ function novapanel_traffic(array $usage)
 }
 
 /** Usage figures as rows of label, used, limit and percent (null = unlimited). */
-function novapanel_usageRows(array $usage)
+function novapanel_usageRows(array $usage, array $lang)
 {
     $disk = (int) ($usage['disk_used_mb'] ?? 0);
     $quota = (int) ($usage['disk_quota_mb'] ?? 0);
     $rows = [[
-        'label' => 'Disk space', 'used' => $disk ? novapanel_size($disk * 1048576) : '0 MB', 'limit' => $quota > 0 ? novapanel_size($quota * 1048576) : 'Unlimited',
+        'label' => $lang['disk'], 'used' => $disk ? novapanel_size($disk * 1048576) : '0 MB', 'limit' => $quota > 0 ? novapanel_size($quota * 1048576) : $lang['unlimited'],
         'percent' => $quota > 0 ? min(100, (int) round($disk / $quota * 100)) : null,
     ]];
-    foreach (['sites' => 'Websites', 'databases' => 'Databases', 'email_accounts' => 'Mailboxes'] as $key => $label) {
+    foreach (['sites' => 'sites', 'databases' => 'databases', 'email_accounts' => 'mailboxes'] as $key => $label) {
         $used = (int) ($usage[$key] ?? 0);
         $limit = $usage['limits'][$key] ?? null; // missing = unlimited, 0 = none allowed
         $rows[] = [
-            'label' => $label, 'used' => (string) $used, 'limit' => $limit === null ? 'Unlimited' : (string) $limit,
+            'label' => $lang[$label], 'used' => (string) $used, 'limit' => $limit === null ? $lang['unlimited'] : (string) $limit,
             'percent' => $limit === null ? null : ($limit > 0 ? min(100, (int) round($used / $limit * 100)) : 0),
         ];
     }

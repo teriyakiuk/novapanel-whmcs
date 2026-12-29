@@ -119,6 +119,21 @@ class Client
         return is_array($json['data']) ? $json['data'] : [];
     }
 
+    /** Every customer account on the server. */
+    public function accounts($action = '')
+    {
+        $all = [];
+        $page = 1;
+        do {
+            $users = $this->call('GET', '/users', ['page' => $page++, 'per_page' => 200], $action);
+            foreach ($users as $user) {
+                $all[$user['id']] = $user; // by id: a new account moves the pages on
+            }
+        } while (count($users) === 200);
+
+        return array_values($all);
+    }
+
     /** The account with this username: id, email, suspended. */
     public function account($username, $action = '')
     {
